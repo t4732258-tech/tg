@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telegram — клон интерфейса</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { margin: 0; }
+
+.tg {
+  --bg: #dce6ec;
+  --panel: #ffffff;
+  --border: #e6e8ea;
+  --text: #000000;
+  --muted: #8a939b;
+  --accent: #3390ec;
+  --hover: #f3f4f5;
+  --sel-bg: #3390ec;
+  --sel-text: #ffffff;
+  --bubble-in: #ffffff;
+  --bubble-out: #effdde;
+  --out-text: #000000;
+  --tick: #4fae4e;
+  --badge: #4fae4e;
+  font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.tg.dark {
+  --bg: #0e1621;
+  --panel: #17212b;
+  --border: #0b141e;
+  --text: #f1f3f5;
+  --muted: #6d7f8f;
+  --hover: #202b36;
+  --bubble-in: #182533;
+  --bubble-out: #2b5278;
+  --out-text: #e9f2fa;
+  --tick: #64b5ef;
+  --badge: #3390ec;
+}
+
+#app { display: flex; width: 100%; height: 100vh; color: var(--text); background: var(--panel); overflow: hidden; }
+
+.side { width: 320px; min-width: 260px; border-right: 1px solid var(--border); background: var(--panel); display: flex; flex-direction: column; }
+.side-head { position: relative; display: flex; gap: 10px; padding: 10px; align-items: center; }
+
+.icon-btn { border: none; background: transparent; color: var(--muted); width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.icon-btn:hover { background: var(--hover); }
+
+.search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--hover); border-radius: 20px; padding: 8px 14px; color: var(--muted); }
+.search input { border: none; outline: none; background: transparent; flex: 1; color: var(--text); font-size: 14px; min-width: 0; }
+
+.menu { position: absolute; top: 52px; left: 8px; background: var(--panel); border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,.18); padding: 6px; z-index: 10; min-width: 210px; }
+.menu button { display: flex; gap: 12px; align-items: center; width: 100%; padding: 9px 12px; border: none; background: transparent; color: var(--text); font-size: 14px; cursor: pointer; border-radius: 8px; }
+.menu button:hover { background: var(--hover); }
+
+.chat-list { overflow-y: auto; flex: 1; }
+.chat-item { display: flex; gap: 12px; width: 100%; padding: 9px 12px; border: none; background: transparent; cursor: pointer; text-align: left; align-items: center; color: var(--text); }
+.chat-item:hover { background: var(--hover); }
+.chat-item.active { background: var(--sel-bg); color: var(--sel-text); }
+.chat-item.active .chat-time, .chat-item.active .chat-preview { color: var(--sel-text); opacity: .85; }
+
+.avatar { border-radius: 50%; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
+.chat-mid { flex: 1; min-width: 0; }
+.chat-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.chat-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-time { color: var(--muted); font-size: 12px; flex: none; }
+.chat-bottom { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; align-items: center; }
+.chat-preview { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.badge { background: var(--badge); color: #fff; border-radius: 12px; font-size: 12px; padding: 1px 7px; font-weight: 600; flex: none; }
+.badge.muted { background: var(--muted); }
+
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg); }
+.main-head { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.main-head-info { flex: 1; min-width: 0; }
+.chat-status { color: var(--accent); font-size: 13px; }
+.main-head-actions { display: flex; gap: 4px; }
+
+.msgs { flex: 1; overflow-y: auto; padding: 16px 14%; display: flex; flex-direction: column; gap: 6px; background-image: radial-gradient(rgba(255,255,255,.28) 1.4px, transparent 1.5px); background-size: 26px 26px; }
+.dark .msgs { background-image: radial-gradient(rgba(255,255,255,.05) 1.4px, transparent 1.5px); }
+.day-divider { align-self: center; background: rgba(0,0,0,.25); color: #fff; font-size: 12px; padding: 3px 10px; border-radius: 12px; margin-bottom: 8px; }
+
+.msg { max-width: 70%; padding: 7px 12px 6px; border-radius: 14px; display: flex; align-items: flex-end; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.msg.in { align-self: flex-start; background: var(--bubble-in); border-bottom-left-radius: 4px; }
+.msg.out { align-self: flex-end; background: var(--bubble-out); color: var(--out-text); border-bottom-right-radius: 4px; }
+.msg-text { white-space: pre-wrap; word-break: break-word; }
+.msg-meta { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 11px; padding-bottom: 1px; flex: none; }
+.msg.out .msg-meta { color: var(--tick); }
+
+.msg.gift-msg { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px; }
+.gift-msg-card { display: flex; gap: 10px; align-items: center; background: linear-gradient(135deg, rgba(51,144,236,.14), rgba(51,144,236,.04)); border-radius: 10px; padding: 10px; }
+.gift-msg-emoji { font-size: 34px; line-height: 1; }
+.gift-msg-title { font-weight: 600; font-size: 13px; }
+.gift-msg-sub { font-size: 11px; color: var(--muted); }
+
+.composer { display: flex; align-items: center; gap: 6px; padding: 10px 16px; background: var(--panel); }
+.msg-input { flex: 1; border: none; outline: none; background: transparent; color: var(--text); font-size: 15px; padding: 8px 4px; min-width: 0; }
+.send-btn { color: var(--accent); }
+
+.back-btn { display: none; }
+
+/* ---------- settings ---------- */
+.settings { flex: 1; display: flex; flex-direction: column; background: var(--bg); min-width: 0; }
+.settings-head { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.settings-title { font-weight: 600; font-size: 17px; }
+.settings-body { flex: 1; overflow-y: auto; padding: 16px; }
+
+.profile-card { background: var(--panel); border-radius: 16px; padding: 16px; display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
+.profile-info { min-width: 0; }
+.profile-name { font-weight: 600; font-size: 16px; }
+.profile-phone { color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.profile-username { margin-top: 6px; display: flex; gap: 6px; align-items: center; color: var(--accent); font-weight: 600; }
+.nft-tag { background: var(--accent); color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 8px; font-weight: 700; }
+
+.settings-section-title { font-size: 13px; color: var(--accent); text-transform: uppercase; letter-spacing: .4px; margin: 18px 4px 8px; font-weight: 600; }
+.settings-list { background: var(--panel); border-radius: 16px; overflow: hidden; }
+.settings-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; border: none; background: transparent; color: var(--text); font-size: 14px; cursor: pointer; text-align: left; }
+.settings-row + .settings-row { border-top: 1px solid var(--border); }
+.settings-row:hover { background: var(--hover); }
+.row-icon { color: var(--accent); display: flex; flex: none; }
+.row-val { margin-left: auto; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+
+/* ---------- gifts ---------- */
+.gifts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.gift-card { background: var(--panel); border-radius: 16px; padding: 14px; cursor: pointer; border: none; text-align: center; color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 6px; font-family: inherit; }
+.gift-card:hover { background: var(--hover); }
+.gift-emoji { font-size: 44px; line-height: 1; }
+.gift-name { font-weight: 600; font-size: 13px; }
+.gift-nft { display: inline-flex; gap: 4px; align-items: center; font-size: 10px; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 1px 6px; }
+.gift-rarity, .gift-owned { font-size: 11px; color: var(--muted); }
+
+/* ---------- modal ---------- */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.modal { background: var(--panel); border-radius: 16px; width: 100%; max-width: 420px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; color: var(--text); }
+.modal-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.modal-search { padding: 10px 16px 4px; }
+.modal-search input { width: 100%; border: none; outline: none; background: var(--hover); border-radius: 10px; padding: 8px 12px; color: var(--text); font-size: 14px; }
+.modal-list { overflow-y: auto; padding: 6px 0; }
+.modal-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: none; background: transparent; color: var(--text); font-size: 14px; cursor: pointer; text-align: left; font-family: inherit; }
+button.modal-row:hover { background: var(--hover); }
+.modal-foot { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+.btn { border: none; border-radius: 10px; padding: 10px 14px; font-size: 14px; cursor: pointer; font-weight: 600; font-family: inherit; }
+.btn-primary { background: var(--accent); color: #fff; flex: 1; }
+.btn-primary:disabled { opacity: .5; cursor: default; }
+.btn-ghost { background: transparent; color: var(--accent); }
+.ton { color: var(--accent); font-weight: 700; white-space: nowrap; }
+.taken { color: var(--muted); font-size: 12px; }
+.gift-detail { padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gift-detail .gift-emoji { font-size: 72px; }
+
+.tabs { display: flex; gap: 6px; padding: 10px 16px 0; }
+.tab { border: none; background: var(--hover); color: var(--muted); border-radius: 10px; padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+.tab.active { background: var(--accent); color: #fff; }
+.cat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; padding: 10px 16px 2px; font-weight: 700; }
+
+@media (max-width: 700px) {
+  .side { width: 100%; min-width: 0; border-right: none; }
+  .main { display: none; }
+  #app.mobile-chat .side { display: none; }
+  #app.mobile-chat .main { display: flex; }
+  .back-btn { display: flex; }
+  .msgs { padding: 16px 6%; }
+}
+</style>
+</head>
+<body>
+<div id="app" class="tg"></div>
+<script>
+"use strict";
+
+const ICONS = {
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  paperclip: '<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+  more: '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  checkcheck: '<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>',
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+};
+
+function icon(name, size) {
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[name] + '</svg>';
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+const CHATS = [
+  { id: "sasha", name: "Саша Ким", initials: "СК", grad: ["#ff885e", "#ff516a"], status: "в сети", unread: 2,
+    messages: [
+      { id: 1, from: "them", text: "глянь, какой поезд сгенерили", time: "12:41" },
+      { id: 2, from: "me", text: "ого, прямо как в игре", time: "12:43", status: "read" },
+      { id: 3, from: "them", text: "давай вставим в train_surf?", time: "12:44" },
+      { id: 4, from: "them", type: "gift", giftId: "rose", time: "12:44" },
+      { id: 5, from: "them", text: "когда будет минутка", time: "12:44" },
+    ] },
+  { id: "mama", name: "Мама", initials: "М", grad: ["#e0a2f3", "#d669ed"], status: "была недавно",
+    messages: [
+      { id: 1, from: "them", text: "позвони, как сможешь", time: "10:15" },
+      { id: 2, from: "me", text: "хорошо, мам", time: "10:20", status: "read" },
+    ] },
+  { id: "dev", name: "Frontend-команда", initials: "FE", grad: ["#82b1ff", "#665fff"], status: "12 участников, 3 в сети", unread: 12, muted: true,
+    messages: [
+      { id: 1, from: "them", text: "Дима: запушил фикс", time: "09:58" },
+      { id: 2, from: "me", text: "принял, посмотрю вечером", time: "10:05", status: "read" },
+      { id: 3, from: "them", text: "ок", time: "10:06" },
+    ] },
+  { id: "dima", name: "Дима", initials: "Д", grad: ["#a0de7e", "#54cb68"], status: "был в сети 5 минут назад",
+    messages: [ { id: 1, from: "them", text: "ок, сделаю", time: "вчера" } ] },
+  { id: "design", name: "Дизайн-команда", initials: "ДК", grad: ["#53edd6", "#28c9b7"], status: "8 участников",
+    messages: [
+      { id: 1, from: "them", text: "новый макет в Figma", time: "вчера" },
+      { id: 2, from: "me", text: "забрал, спасибо", time: "вчера", status: "read" },
+    ] },
+  { id: "saved", name: "Избранное", initials: "", grad: ["#72d5fd", "#2a9ef1"], status: "заметки и ссылки", bookmark: true,
+    messages: [ { id: 1, from: "me", text: "не забыть: проверить сборку", time: "11:02", status: "read" } ] },
+];
+
+const COUNTRIES = [
+  { flag: "🇷🇺", name: "Россия", code: "+7" },
+  { flag: "🇰🇿", name: "Казахстан", code: "+7" },
+  { flag: "🇧🇾", name: "Беларусь", code: "+375" },
+  { flag: "🇺🇦", name: "Украина", code: "+380" },
+  { flag: "🇺🇸", name: "США", code: "+1" },
+  { flag: "🇬🇧", name: "Великобритания", code: "+44" },
+  { flag: "🇩🇪", name: "Германия", code: "+49" },
+  { flag: "🇫🇷", name: "Франция", code: "+33" },
+  { flag: "🇹🇷", name: "Турция", code: "+90" },
+  { flag: "🇦🇪", name: "ОАЭ", code: "+971" },
+  { flag: "🇨🇳", name: "Китай", code: "+86" },
+  { flag: "🇯🇵", name: "Япония", code: "+81" },
+];
+
+const NFT_USERNAMES = [
+  { name: "train_surf", price: 500, available: true },
+  { name: "nft_dev", price: 1200, available: true },
+  { name: "cipher", price: 2500, available: false },
+  { name: "koda", price: 10000, available: false },
+  { name: "telegram", price: 1000000, available: false },
+  { name: "durov", price: 5000000, available: false },
+  { name: "game", price: 80000, available: false },
+  { name: "nft", price: 300000, available: false },
+  { name: "gift", price: 50000, available: false },
+  { name: "crypto", price: 15000, available: true },
+  { name: "ton", price: 20000, available: true },
+  { name: "dev", price: 30000, available: false },
+  { name: "code", price: 12000, available: true },
+  { name: "python", price: 9000, available: true },
+  { name: "surf", price: 3000, available: true },
+  { name: "train", price: 7000, available: true },
+  { name: "hack", price: 25000, available: false },
+  { name: "pixel", price: 4000, available: true },
+  { name: "moon", price: 6000, available: true },
+  { name: "ai", price: 40000, available: false },
+];
+
+const GIFTS = [
+  { id: "rose", emoji: "🌹", name: "Роза", rarity: "Unlimited", owned: 12, category: "Wonders" },
+  { id: "bear", emoji: "🧸", name: "Плюшевый мишка", rarity: "Limited", owned: 1, category: "Sweet Team" },
+  { id: "cake", emoji: "🎂", name: "Торт", rarity: "Unlimited", owned: 3, category: "Sweet Team" },
+  { id: "ring", emoji: "💍", name: "Кольцо с бриллиантом", rarity: "Limited", owned: 1, category: "Wonders" },
+  { id: "trophy", emoji: "🏆", name: "Золотой кубок", rarity: "Limited", owned: 1, category: "Etc" },
+  { id: "rocket", emoji: "🚀", name: "Ракета", rarity: "Unlimited", owned: 2, category: "Etc" },
+  { id: "crown", emoji: "👑", name: "Корона", rarity: "Limited", owned: 1, category: "Wonders" },
+  { id: "heart", emoji: "💝", name: "Коробка с сердцем", rarity: "Unlimited", owned: 5, category: "Sweet Team" },
+];
+
+const PROFILE = { initials: "Б", grad: ["#72d5fd", "#2a9ef1"] };
+
+const state = {
+  chats: CHATS,
+  activeId: CHATS[0].id,
+  view: "list",
+  screen: "main",
+  dark: false,
+  menuOpen: false,
+  query: "",
+  draft: "",
+  phone: { flag: "🇷🇺", code: "+7", number: "999 123-45-67" },
+  nftUsername: null,
+  modal: null,
+  regionQuery: "",
+};
+
+const app = document.getElementById("app");
+
+function nowTime() {
+  return new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+}
+
+function isNarrow() {
+  return window.matchMedia("(max-width: 700px)").matches;
+}
+
+function avatarHTML(c, size) {
+  if (c.bookmark) {
+    return '<div class="avatar" style="width:' + size + 'px;height:' + size + 'px;background:linear-gradient(135deg,#72d5fd,#2a9ef1)">' + icon("bookmark", Math.round(size * 0.45)) + '</div>';
+  }
+  return '<div class="avatar" style="width:' + size + 'px;height:' + size + 'px;background:linear-gradient(135deg,' + c.grad[0] + ',' + c.grad[1] + ');font-size:' + Math.round(size * 0.36) + 'px">' + esc(c.initials) + '</div>';
+}
+
+function giftById(id) {
+  return GIFTS.find((g) => g.id === id) || GIFTS[0];
+}
+
+function lastPreview(last) {
+  if (last.type === "gift") return "🎁 " + giftById(last.giftId).name;
+  return (last.from === "me" ? "Вы: " : "") + last.text;
+}
+
+function chatItemHTML(c) {
+  const last = c.messages[c.messages.length - 1];
+  const badge = c.unread ? '<span class="badge' + (c.muted ? " muted" : "") + '">' + c.unread + "</span>" : "";
+  return '<button class="chat-item' + (c.id === state.activeId ? " active" : "") + '" data-chat="' + c.id + '">' +
+    avatarHTML(c, 54) +
+    '<div class="chat-mid">' +
+      '<div class="chat-top"><span class="chat-name">' + esc(c.name) + '</span><span class="chat-time">' + esc(last.time) + '</span></div>' +
+      '<div class="chat-bottom"><span class="chat-preview">' + esc(lastPreview(last)) + "</span>" + badge + "</div>" +
+    "</div></button>";
+}
+
+function msgHTML(m) {
+  const ticks = m.from === "me" ? (m.status === "read" ? icon("checkcheck", 15) : icon("check", 15)) : "";
+  if (m.type === "gift") {
+    const g = giftById(m.giftId);
+    return '<div class="msg gift-msg ' + (m.from === "me" ? "out" : "in") + '">' +
+      '<div class="gift-msg-card"><span class="gift-msg-emoji">' + g.emoji + '</span><div>' +
+      '<div class="gift-msg-title">' + esc(g.name) + '</div>' +
+      '<div class="gift-msg-sub">NFT-подарок · ' + esc(g.rarity) + '</div></div></div>' +
+      '<span class="msg-meta"><span class="msg-time">' + esc(m.time) + "</span>" + ticks + "</span></div>";
+  }
+  return '<div class="msg ' + (m.from === "me" ? "out" : "in") + '">' +
+    '<span class="msg-text">' + esc(m.text) + "</span>" +
+    '<span class="msg-meta"><span class="msg-time">' + esc(m.time) + "</span>" + ticks + "</span></div>";
+}
+
+function menuHTML() {
+  return '<div class="menu">' +
+    '<button data-act="noop">' + icon("users", 18) + " Новая группа</button>" +
+    '<button data-act="noop">' + icon("users", 18) + " Контакты</button>" +
+    '<button data-act="saved">' + icon("bookmark", 18) + " Избранное</button>" +
+    '<button data-act="nft">' + icon("gift", 18) + " Все NFT</button>" +
+    '<button data-act="settings">' + icon("settings", 18) + " Настройки</button>" +
+    '<button data-act="theme" class="theme-item">' + icon(state.dark ? "sun" : "moon", 18) + " " + (state.dark ? "Светлая тема" : "Тёмная тема") + "</button>" +
+    "</div>";
+}
+
+function filteredChats() {
+  const q = state.query.trim().toLowerCase();
+  return state.chats.filter((c) => c.name.toLowerCase().includes(q));
+}
+
+function render() {
+  if (state.screen === "settings") {
+    renderSettings();
+    return;
+  }
+  app.className = "tg" + (state.dark ? " dark" : "") + (state.view === "chat" ? " mobile-chat" : "");
+  const active = state.chats.find((c) => c.id === state.activeId) || state.chats[0];
+  app.innerHTML =
+    '<aside class="side">' +
+      '<div class="side-head">' +
+        '<button class="icon-btn menu-btn" id="menuBtn" aria-label="Меню">' + icon("menu", 22) + "</button>" +
+        (state.menuOpen ? menuHTML() : "") +
+        '<div class="search">' + icon("search", 16) +
+          '<input id="searchInput" value="' + esc(state.query) + '" placeholder="Поиск">' +
+        "</div>" +
+      "</div>" +
+      '<div class="chat-list">' + filteredChats().map(chatItemHTML).join("") + "</div>" +
+    "</aside>" +
+    '<main class="main">' +
+      '<header class="main-head">' +
+        '<button class="icon-btn back-btn" id="backBtn" aria-label="Назад">' + icon("back", 22) + "</button>" +
+        avatarHTML(active, 42) +
+        '<div class="main-head-info">' +
+          '<div class="chat-name">' + esc(active.name) + "</div>" +
+          '<div class="chat-status">' + esc(active.status) + "</div>" +
+        "</div>" +
+        '<div class="main-head-actions">' +
+          '<button class="icon-btn" aria-label="Звонок">' + icon("phone", 20) + "</button>" +
+          '<button class="icon-btn" aria-label="Поиск в чате">' + icon("search", 20) + "</button>" +
+          '<button class="icon-btn" aria-label="Ещё">' + icon("more", 20) + "</button>" +
+        "</div>" +
+      "</header>" +
+      '<div class="msgs" id="msgs">' +
+        '<div class="day-divider">Сегодня</div>' +
+        active.messages.map(msgHTML).join("") +
+      "</div>" +
+      '<footer class="composer">' +
+        '<button class="icon-btn" aria-label="Эмодзи">' + icon("smile", 22) + "</button>" +
+        '<input class="msg-input" id="msgInput" placeholder="Сообщение" value="' + esc(state.draft) + '">' +
+        '<button class="icon-btn" aria-label="Прикрепить">' + icon("paperclip", 22) + "</button>" +
+        '<button class="icon-btn send-btn" id="sendBtn" aria-label="Отправить">' + icon("send", 22) + "</button>" +
+      "</footer>" +
+    "</main>" +
+    modalHTML();
+  const msgs = document.getElementById("msgs");
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function totalOwned() {
+  return GIFTS.reduce((s, g) => s + g.owned, 0);
+}
+
+function settingsHTML() {
+  const uname = state.nftUsername
+    ? "@" + esc(state.nftUsername.name) + ' <span class="nft-tag">NFT</span>'
+    : "не установлен";
+  const categories = ["Sweet Team", "Wonders", "Etc"];
+  const giftsByCat = categories.map((cat) => {
+    const items = GIFTS.filter((g) => g.category === cat);
+    if (!items.length) return "";
+    return '<div class="settings-section-title">' + esc(cat) + " · " + items.length + "</div>" +
+      '<div class="gifts-grid">' + items.map(giftCardHTML).join("") + "</div>";
+  }).join("");
+  return '<div class="settings">' +
+    '<header class="settings-head">' +
+      '<button class="icon-btn" data-back-main aria-label="Назад">' + icon("back", 22) + "</button>" +
+      '<span class="settings-title">Настройки</span>' +
+    "</header>" +
+    '<div class="settings-body">' +
+      '<div class="profile-card">' + avatarHTML(PROFILE, 64) +
+        '<div class="profile-info">' +
+          '<div class="profile-name">Бро</div>' +
+          '<div class="profile-phone"><span>' + state.phone.flag + "</span>" + esc(state.phone.code) + " " + esc(state.phone.number) + "</div>" +
+          '<div class="profile-username">' + uname + "</div>" +
+        "</div></div>" +
+      '<div class="settings-list">' +
+        '<button class="settings-row" data-modal="region"><span class="row-icon">' + icon("phone", 20) + "</span>Номер телефона<span class=\"row-val\">" + state.phone.flag + " " + esc(state.phone.code) + "</span></button>" +
+        '<button class="settings-row" data-modal="username"><span class="row-icon">' + icon("bookmark", 20) + "</span>Юзернейм<span class=\"row-val\">" + (state.nftUsername ? "@" + esc(state.nftUsername.name) : "—") + "</span></button>" +
+        '<button class="settings-row" data-modal="allnft"><span class="row-icon">' + icon("gift", 20) + "</span>Все NFT<span class=\"row-val\">" + (GIFTS.length + NFT_USERNAMES.length) + "</span></button>" +
+      "</div>" +
+      '<div class="settings-section-title">Коллекционные подарки · ' + totalOwned() + " шт.</div>" +
+      giftsByCat +
+    "</div></div>" +
+    modalHTML();
+}
+
+function giftCardHTML(g) {
+  return '<button class="gift-card" data-gift="' + g.id + '">' +
+    '<span class="gift-emoji">' + g.emoji + "</span>" +
+    '<span class="gift-name">' + esc(g.name) + "</span>" +
+    '<span class="gift-nft">NFT</span>' +
+    '<span class="gift-rarity">' + esc(g.category) + " · " + esc(g.rarity) + "</span>" +
+    '<span class="gift-owned">В наличии: ' + g.owned + "</span></button>";
+}
+
+function regionListHTML() {
+  const q = state.regionQuery.trim().toLowerCase();
+  const list = COUNTRIES
+    .map((c, i) => ({ c, i }))
+    .filter((x) => x.c.name.toLowerCase().includes(q) || x.c.code.includes(q));
+  if (!list.length) return '<div class="modal-row" style="cursor:default;color:var(--muted)">Ничего не найдено</div>';
+  return list.map((x) =>
+    '<button class="modal-row" data-country="' + x.i + '">' +
+    '<span style="font-size:20px">' + x.c.flag + "</span>" +
+    "<span>" + esc(x.c.name) + "</span>" +
+    '<span class="row-val">' + esc(x.c.code) + "</span></button>"
+  ).join("");
+}
+
+function usernamesListHTML() {
+  return NFT_USERNAMES.map((u) => {
+    const owned = state.nftUsername && state.nftUsername.name === u.name;
+    let right;
+    if (owned) right = '<span class="ton">Ваш юзернейм</span>';
+    else if (u.available) right = '<button class="btn btn-primary" data-buy-username="' + esc(u.name) + '">' + u.price + " TON</button>";
+    else right = '<span class="taken">Занят</span>';
+    return '<div class="modal-row"><span>@' + esc(u.name) + '</span><span class="row-val">' + right + "</span></div>";
+  }).join("");
+}
+
+function giftsListHTML() {
+  const categories = ["Sweet Team", "Wonders", "Etc"];
+  return categories.map((cat) => {
+    const items = GIFTS.filter((g) => g.category === cat);
+    if (!items.length) return "";
+    return '<div class="cat-label">' + esc(cat) + "</div>" + items.map((g) =>
+      '<button class="modal-row" data-gift="' + g.id + '">' +
+      '<span style="font-size:22px">' + g.emoji + "</span>" +
+      "<span>" + esc(g.name) + "</span>" +
+      '<span class="row-val">' + esc(g.rarity) + " · " + g.owned + " шт.</span></button>"
+    ).join("");
+  }).join("");
+}
+
+function modalHTML() {
+  const m = state.modal;
+  if (!m) return "";
+  let head = "", body = "", foot = "";
+  if (m.type === "region") {
+    head = '<div class="modal-head">' + icon("phone", 20) + " Регион номера</div>" +
+      '<div class="modal-search"><input id="modalSearch" value="' + esc(state.regionQuery) + '" placeholder="Поиск страны"></div>' +
+      '<div class="modal-list" id="modalList">' + regionListHTML() + "</div>";
+  } else if (m.type === "username") {
+    head = '<div class="modal-head">' + icon("bookmark", 20) + " NFT-юзернеймы</div>";
+    body = '<div class="modal-list">' + usernamesListHTML() + "</div>";
+  } else if (m.type === "allnft") {
+    const tab = m.tab || "gifts";
+    head = '<div class="modal-head">' + icon("gift", 20) + " Все NFT</div>" +
+      '<div class="tabs">' +
+        '<button class="tab' + (tab === "gifts" ? " active" : "") + '" data-nft-tab="gifts">Подарки · ' + GIFTS.length + "</button>" +
+        '<button class="tab' + (tab === "usernames" ? " active" : "") + '" data-nft-tab="usernames">Юзернеймы · ' + NFT_USERNAMES.length + "</button>" +
+      "</div>";
+    body = '<div class="modal-list">' + (tab === "gifts" ? giftsListHTML() : usernamesListHTML()) + "</div>";
+  } else if (m.type === "gift") {
+    const g = giftById(m.giftId);
+    head = '<div class="modal-head">' + g.emoji + " " + esc(g.name) + "</div>";
+    body = '<div class="gift-detail">' +
+      '<span class="gift-emoji">' + g.emoji + "</span>" +
+      '<span class="gift-nft">NFT-ПОДАРОК</span>' +
+      '<span class="gift-rarity">' + esc(g.category) + " · " + esc(g.rarity) + " · в наличии: " + g.owned + "</span>" +
+      "</div>";
+    foot = '<div class="modal-foot">' +
+      '<button class="btn btn-primary" data-send-gift="' + g.id + '"' + (g.owned > 0 ? "" : " disabled") + ">" + (g.owned > 0 ? "Отправить подарок" : "Нет в наличии") + "</button>" +
+      '<button class="btn btn-ghost" data-close-modal>Закрыть</button></div>';
+  } else if (m.type === "sendgift") {
+    const g = giftById(m.giftId);
+    head = '<div class="modal-head">' + icon("send", 20) + " Отправить «" + esc(g.name) + "»</div>";
+    body = '<div class="modal-list">' + state.chats.map((c) =>
+      '<button class="modal-row" data-pick-chat="' + c.id + '">' + avatarHTML(c, 40) + "<span>" + esc(c.name) + "</span></button>"
+    ).join("") + "</div>";
+  }
+  return '<div class="modal-overlay" data-close-overlay><div class="modal">' + head + body + foot + "</div></div>";
+}
+
+function renderSettings() {
+  app.className = "tg" + (state.dark ? " dark" : "");
+  app.innerHTML = settingsHTML();
+}
+
+function openChat(id) {
+  state.activeId = id;
+  state.menuOpen = false;
+  state.chats = state.chats.map((c) => (c.id === id ? { ...c, unread: 0 } : c));
+  if (isNarrow()) state.view = "chat";
+  state.screen = "main";
+  render();
+}
+
+function send() {
+  const t = state.draft.trim();
+  if (!t) return;
+  const chatId = state.activeId;
+  const id = Date.now();
+  state.chats = state.chats.map((c) =>
+    c.id === chatId
+      ? { ...c, messages: [...c.messages, { id, from: "me", text: t, time: nowTime(), status: "sent" }] }
+      : c
+  );
+  state.draft = "";
+  render();
+  setTimeout(() => {
+    state.chats = state.chats.map((c) =>
+      c.id === chatId
+        ? { ...c, messages: c.messages.map((m) => (m.id === id ? { ...m, status: "read" } : m)) }
+        : c
+    );
+    render();
+  }, 900);
+}
+
+function sendGift(chatId, giftId) {
+  const g = GIFTS.find((x) => x.id === giftId);
+  if (!g || g.owned <= 0) return;
+  g.owned -= 1;
+  const id = Date.now();
+  state.chats = state.chats.map((c) =>
+    c.id === chatId
+      ? { ...c, messages: [...c.messages, { id, from: "me", type: "gift", giftId, time: nowTime(), status: "sent" }] }
+      : c
+  );
+  state.modal = null;
+  openChat(chatId);
+  setTimeout(() => {
+    state.chats = state.chats.map((c) =>
+      c.id === chatId
+        ? { ...c, messages: c.messages.map((m) => (m.id === id ? { ...m, status: "read" } : m)) }
+        : c
+    );
+    render();
+  }, 900);
+}
+
+app.addEventListener("click", (e) => {
+  if (e.target.classList.contains("modal-overlay")) { state.modal = null; render(); return; }
+  if (e.target.closest("[data-close-modal]")) { state.modal = null; render(); return; }
+
+  const country = e.target.closest("[data-country]");
+  if (country) {
+    const c = COUNTRIES[Number(country.dataset.country)];
+    state.phone.flag = c.flag;
+    state.phone.code = c.code;
+    state.modal = null;
+    render();
+    return;
+  }
+
+  const buy = e.target.closest("[data-buy-username]");
+  if (buy) {
+    state.nftUsername = { name: buy.dataset.buyUsername };
+    if (state.modal && state.modal.type === "allnft") state.modal = { type: "allnft", tab: "usernames" };
+    else state.modal = null;
+    render();
+    return;
+  }
+
+  const pick = e.target.closest("[data-pick-chat]");
+  if (pick) { sendGift(pick.dataset.pickChat, state.modal.giftId); return; }
+
+  const sendGiftBtn = e.target.closest("[data-send-gift]");
+  if (sendGiftBtn) { state.modal = { type: "sendgift", giftId: sendGiftBtn.dataset.sendGift }; render(); return; }
+
+  const nftTab = e.target.closest("[data-nft-tab]");
+  if (nftTab) { state.modal = { type: "allnft", tab: nftTab.dataset.nftTab }; render(); return; }
+
+  const giftCard = e.target.closest("[data-gift]");
+  if (giftCard) { state.modal = { type: "gift", giftId: giftCard.dataset.gift }; render(); return; }
+
+  const modalOpen = e.target.closest("[data-modal]");
+  if (modalOpen) {
+    state.modal = { type: modalOpen.dataset.modal };
+    render();
+    return;
+  }
+
+  if (e.target.closest("[data-back-main]")) { state.screen = "main"; state.modal = null; render(); return; }
+
+  if (e.target.closest("#menuBtn")) {
+    state.menuOpen = !state.menuOpen;
+    render();
+    return;
+  }
+  const act = e.target.closest("[data-act]");
+  if (act) {
+    if (act.dataset.act === "saved") openChat("saved");
+    else if (act.dataset.act === "nft") { state.screen = "settings"; state.menuOpen = false; state.modal = { type: "allnft", tab: "gifts" }; render(); }
+    else if (act.dataset.act === "settings") { state.screen = "settings"; state.menuOpen = false; render(); }
+    else if (act.dataset.act === "theme") { state.dark = !state.dark; state.menuOpen = true; render(); }
+    else { state.menuOpen = false; render(); }
+    return;
+  }
+  const chatBtn = e.target.closest(".chat-item");
+  if (chatBtn) { openChat(chatBtn.dataset.chat); return; }
+  if (e.target.closest("#sendBtn")) { send(); return; }
+  if (e.target.closest("#backBtn")) { state.view = "list"; render(); return; }
+  if (state.menuOpen && !e.target.closest(".menu")) { state.menuOpen = false; render(); }
+});
+
+app.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.id === "msgInput") { e.preventDefault(); send(); }
+});
+
+app.addEventListener("input", (e) => {
+  if (e.target.id === "searchInput") { state.query = e.target.value; refreshList(); }
+  if (e.target.id === "msgInput") { state.draft = e.target.value; }
+  if (e.target.id === "modalSearch") {
+    state.regionQuery = e.target.value;
+    const list = document.getElementById("modalList");
+    if (list) list.innerHTML = regionListHTML();
+  }
+});
+
+function refreshList() {
+  const list = document.querySelector(".chat-list");
+  if (list) list.innerHTML = filteredChats().map(chatItemHTML).join("");
+}
+
+render();
+</script>
+</body>
+</html>
